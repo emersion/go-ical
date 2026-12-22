@@ -207,17 +207,27 @@ func (p *durationParser) parseCount() (time.Duration, error) {
 	return time.Duration(n), nil
 }
 
-func (p *durationParser) parseDuration() (time.Duration, error) {
+// nominalDuration is a duration with its nominal calendar units (weeks and
+// days) kept separate from its exact time units. RFC 5545 section 3.3.6
+// requires the nominal units to be applied before the exact ones, so that
+// e.g. P1D preserves the local time of day across a DST transition while
+// PT24H does not.
+type nominalDuration struct {
+	days int
+	dur  time.Duration
+}
+
+func (p *durationParser) parseNominalDuration() (nominalDuration, error) {
 	neg := p.consume('-')
 	if !neg {
 		_ = p.consume('+')
 	}
 
 	if !p.consume('P') {
-		return 0, fmt.Errorf("ical: invalid duration: expected 'P'")
+		return nominalDuration{}, fmt.Errorf("ical: invalid duration: expected 'P'")
 	}
 
-	var dur time.Duration
+	var dur nominalDuration
 	isTime := false
 	for len(p.s) > 0 {
 		if p.consume('T') {
@@ -226,34 +236,43 @@ func (p *durationParser) parseDuration() (time.Duration, error) {
 
 		n, err := p.parseCount()
 		if err != nil {
-			return 0, err
+			return nominalDuration{}, err
 		}
 
 		if !isTime {
 			if p.consume('D') {
-				dur += n * 24 * time.Hour
+				dur.days += int(n)
 			} else if p.consume('W') {
-				dur += n * 7 * 24 * time.Hour
+				dur.days += 7 * int(n)
 			} else {
-				return 0, fmt.Errorf("ical: invalid duration: expected 'D' or 'W'")
+				return nominalDuration{}, fmt.Errorf("ical: invalid duration: expected 'D' or 'W'")
 			}
 		} else {
 			if p.consume('H') {
-				dur += n * time.Hour
+				dur.dur += n * time.Hour
 			} else if p.consume('M') {
-				dur += n * time.Minute
+				dur.dur += n * time.Minute
 			} else if p.consume('S') {
-				dur += n * time.Second
+				dur.dur += n * time.Second
 			} else {
-				return 0, fmt.Errorf("ical: invalid duration: expected 'H', 'M' or 'S'")
+				return nominalDuration{}, fmt.Errorf("ical: invalid duration: expected 'H', 'M' or 'S'")
 			}
 		}
 	}
 
 	if neg {
-		dur = -dur
+		dur.days = -dur.days
+		dur.dur = -dur.dur
 	}
 	return dur, nil
+}
+
+func (p *durationParser) parseDuration() (time.Duration, error) {
+	dur, err := p.parseNominalDuration()
+	if err != nil {
+		return 0, err
+	}
+	return dur.dur + time.Duration(dur.days)*24*time.Hour, nil
 }
 
 func (prop *Prop) Duration() (time.Duration, error) {
@@ -262,6 +281,14 @@ func (prop *Prop) Duration() (time.Duration, error) {
 	}
 	p := durationParser{strings.ToUpper(prop.Value)}
 	return p.parseDuration()
+}
+
+func (prop *Prop) nominalDuration() (nominalDuration, error) {
+	if err := prop.expectValueType(ValueDuration); err != nil {
+		return nominalDuration{}, err
+	}
+	p := durationParser{strings.ToUpper(prop.Value)}
+	return p.parseNominalDuration()
 }
 
 func (prop *Prop) SetDuration(dur time.Duration) {
