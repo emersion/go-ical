@@ -101,17 +101,17 @@ func (e *Event) DateTimeEnd(loc *time.Location) (time.Time, error) {
 		return time.Time{}, err
 	}
 
-	var dur time.Duration
+	var dur nominalDuration
 	if durProp := e.Props.Get(PropDuration); durProp != nil {
-		dur, err = durProp.Duration()
+		dur, err = durProp.nominalDuration()
 		if err != nil {
 			return time.Time{}, err
 		}
 	} else if startProp.ValueType() == ValueDate {
-		dur = 24 * time.Hour
+		dur.days = 1
 	}
 
-	return start.Add(dur), nil
+	return start.AddDate(0, 0, dur.days).Add(dur.dur), nil
 }
 
 func (e *Event) Status() (EventStatus, error) {

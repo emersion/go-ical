@@ -34,6 +34,78 @@ func TestRecurrenceSet(t *testing.T) {
 	}
 }
 
+func TestEventDateTimeEndDST(t *testing.T) {
+	loc, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	testCases := []struct {
+		name     string
+		start    Prop
+		duration string
+		want     time.Time
+	}{
+		{
+			name:     "nominal day across spring forward",
+			start:    Prop{Name: PropDateTimeStart, Value: "20280325T120000", Params: Params{PropTimezoneID: []string{"Europe/Paris"}}},
+			duration: "P1D",
+			want:     time.Date(2028, 3, 26, 12, 0, 0, 0, loc),
+		},
+		{
+			name:     "exact day across spring forward",
+			start:    Prop{Name: PropDateTimeStart, Value: "20280325T120000", Params: Params{PropTimezoneID: []string{"Europe/Paris"}}},
+			duration: "PT24H",
+			want:     time.Date(2028, 3, 26, 13, 0, 0, 0, loc),
+		},
+		{
+			name:     "nominal day and exact hours across spring forward",
+			start:    Prop{Name: PropDateTimeStart, Value: "20280325T120000", Params: Params{PropTimezoneID: []string{"Europe/Paris"}}},
+			duration: "P1DT2H",
+			want:     time.Date(2028, 3, 26, 14, 0, 0, 0, loc),
+		},
+		{
+			name:     "nominal week across spring forward",
+			start:    Prop{Name: PropDateTimeStart, Value: "20280320T120000", Params: Params{PropTimezoneID: []string{"Europe/Paris"}}},
+			duration: "P1W",
+			want:     time.Date(2028, 3, 27, 12, 0, 0, 0, loc),
+		},
+		{
+			name:     "nominal day across fall back",
+			start:    Prop{Name: PropDateTimeStart, Value: "20281028T120000", Params: Params{PropTimezoneID: []string{"Europe/Paris"}}},
+			duration: "P1D",
+			want:     time.Date(2028, 10, 29, 12, 0, 0, 0, loc),
+		},
+		{
+			name:  "all-day event across fall back",
+			start: Prop{Name: PropDateTimeStart, Value: "20281029", Params: Params{ParamValue: []string{string(ValueDate)}}},
+			want:  time.Date(2028, 10, 30, 0, 0, 0, 0, loc),
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			event := NewEvent()
+			event.Props[PropDateTimeStart] = []Prop{tc.start}
+			if tc.duration != "" {
+				event.Props[PropDuration] = []Prop{{
+					Name:   PropDuration,
+					Value:  tc.duration,
+					Params: Params{ParamValue: []string{string(ValueDuration)}},
+				}}
+			}
+
+			got, err := event.DateTimeEnd(loc)
+			if err != nil {
+				t.Fatalf("Event.DateTimeEnd() = %v", err)
+			}
+			if !got.Equal(tc.want) {
+				t.Errorf("Event.DateTimeEnd() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRecurrenceSetIsAbsent(t *testing.T) {
 	event := Component{}
 	gotRecurrenceSet, err := event.RecurrenceSet(nil)
