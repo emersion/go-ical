@@ -61,6 +61,12 @@ func checkComponent(comp *Component) error {
 		if len(comp.Props[PropDateTimeEnd]) > 0 && len(comp.Props[PropDuration]) > 0 {
 			return fmt.Errorf("ical: failed to encode VEVENT: only one of DTEND and DURATION can be specified")
 		}
+
+		// RFC 5545 section 3.8.2.2: the value type of DTEND must be the same as
+		// the value type of DTSTART.
+		if start, end := comp.Props.Get(PropDateTimeStart), comp.Props.Get(PropDateTimeEnd); start != nil && end != nil && start.ValueType() != end.ValueType() {
+			return fmt.Errorf("ical: failed to encode VEVENT: DTEND value type %q does not match DTSTART value type %q", end.ValueType(), start.ValueType())
+		}
 	case CompToDo:
 		for _, child := range comp.Children {
 			if child.Name != CompAlarm {
