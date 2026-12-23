@@ -7,6 +7,8 @@ import (
 	"strings"
 )
 
+const maxComponentDepth = 1000
+
 type lineDecoder struct {
 	s string
 }
@@ -209,7 +211,11 @@ func (dec *Decoder) decodeContentLine() (*Prop, error) {
 	}
 }
 
-func (dec *Decoder) decodeComponentBody(name string) (*Component, error) {
+func (dec *Decoder) decodeComponentBody(name string, depth int) (*Component, error) {
+	if depth > maxComponentDepth {
+		return nil, fmt.Errorf("ical: exceeded max component depth")
+	}
+
 	var prop *Prop
 	props := make(Props)
 	var children []*Component
@@ -223,7 +229,7 @@ Loop:
 
 		switch prop.Name {
 		case "BEGIN":
-			child, err := dec.decodeComponentBody(strings.ToUpper(prop.Value))
+			child, err := dec.decodeComponentBody(strings.ToUpper(prop.Value), depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -258,7 +264,7 @@ func (dec *Decoder) decodeComponent() (*Component, error) {
 		return nil, fmt.Errorf("ical: malformed component: expected BEGIN property, got %q", prop.Name)
 	}
 
-	return dec.decodeComponentBody(strings.ToUpper(prop.Value))
+	return dec.decodeComponentBody(strings.ToUpper(prop.Value), 0)
 }
 
 func (dec *Decoder) Decode() (*Calendar, error) {
