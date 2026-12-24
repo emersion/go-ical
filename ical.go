@@ -159,6 +159,23 @@ func (prop *Prop) DateTime(loc *time.Location) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("ical: cannot process: (%q) %s", valueType, prop.Value)
 }
 
+// dateTimeList parses a property holding a comma-separated list of dates or
+// date-times, such as EXDATE and RDATE.
+func (prop *Prop) dateTimeList(loc *time.Location) ([]time.Time, error) {
+	values := strings.Split(prop.Value, ",")
+	l := make([]time.Time, 0, len(values))
+	for _, v := range values {
+		p := *prop
+		p.Value = v
+		t, err := p.DateTime(loc)
+		if err != nil {
+			return nil, err
+		}
+		l = append(l, t)
+	}
+	return l, nil
+}
+
 func (prop *Prop) SetDate(t time.Time) {
 	prop.SetValueType(ValueDate)
 	prop.Value = t.Format(dateFormat)

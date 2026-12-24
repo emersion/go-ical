@@ -89,3 +89,44 @@ func TestRecurrenceSetWithRDate(t *testing.T) {
 		t.Errorf("RecurrenceSet did not process RDATE correctly.\n got: %v\nwant: %v", gotOccurrences, wantOccurrences)
 	}
 }
+
+func TestRecurrenceSetWithDateLists(t *testing.T) {
+	// EXDATE and RDATE can hold a comma-separated list of values (RFC 5545
+	// sections 3.8.5.1 and 3.8.5.2).
+	event := &Component{
+		Name: CompEvent,
+		Props: Props{
+			PropDateTimeStart: []Prop{{
+				Name:  PropDateTimeStart,
+				Value: "20230101T100000Z",
+			}},
+			PropRecurrenceRule: []Prop{{
+				Name:  PropRecurrenceRule,
+				Value: "FREQ=DAILY;COUNT=4",
+			}},
+			PropExceptionDates: []Prop{{
+				Name:  PropExceptionDates,
+				Value: "20230102T100000Z,20230103T100000Z",
+			}},
+			PropRecurrenceDates: []Prop{{
+				Name:  PropRecurrenceDates,
+				Value: "20230110T100000Z,20230111T100000Z",
+			}},
+		},
+	}
+
+	gotRecurrenceSet, err := event.RecurrenceSet(time.UTC)
+	if err != nil {
+		t.Fatalf("Component.RecurrenceSet() = %v", err)
+	}
+
+	wantOccurrences := []time.Time{
+		time.Date(2023, 1, 1, 10, 0, 0, 0, time.UTC),
+		time.Date(2023, 1, 4, 10, 0, 0, 0, time.UTC),
+		time.Date(2023, 1, 10, 10, 0, 0, 0, time.UTC),
+		time.Date(2023, 1, 11, 10, 0, 0, 0, time.UTC),
+	}
+	if gotOccurrences := gotRecurrenceSet.All(); !reflect.DeepEqual(gotOccurrences, wantOccurrences) {
+		t.Errorf("RecurrenceSet().All() = %v, want %v", gotOccurrences, wantOccurrences)
+	}
+}
