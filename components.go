@@ -37,18 +37,22 @@ func (comp *Component) RecurrenceSet(loc *time.Location) (*rrule.Set, error) {
 	ruleSet.DTStart(dateTime)
 
 	for _, exdateProp := range comp.Props[PropExceptionDates] {
-		exdate, err := exdateProp.DateTime(loc)
+		exdates, err := exdateProp.dateTimeList(loc)
 		if err != nil {
 			return nil, fmt.Errorf("ical: error parsing exdate: %v", err)
 		}
-		ruleSet.ExDate(exdate)
+		for _, exdate := range exdates {
+			ruleSet.ExDate(exdate)
+		}
 	}
 	for _, rdateProp := range comp.Props[PropRecurrenceDates] {
-		rdate, err := rdateProp.DateTime(loc)
+		rdates, err := rdateProp.dateTimeList(loc)
 		if err != nil {
 			return nil, fmt.Errorf("ical: error parsing rdate: %v", err)
 		}
-		ruleSet.RDate(rdate)
+		for _, rdate := range rdates {
+			ruleSet.RDate(rdate)
+		}
 	}
 
 	return &ruleSet, nil
