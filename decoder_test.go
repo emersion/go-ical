@@ -105,3 +105,19 @@ func TestDecoderMalformedParam(t *testing.T) {
 		}
 	}
 }
+
+func TestDecoderUTF8BOM(t *testing.T) {
+	dec := NewDecoder(strings.NewReader("\xef\xbb\xbf" + exampleCalendarStr))
+
+	cal, err := dec.Decode()
+	if err != nil {
+		t.Fatalf("DecodeCalendar() = %v", err)
+	}
+	if !reflect.DeepEqual(cal, exampleCalendar) {
+		t.Errorf("DecodeCalendar() = \n%#v\nbut want:\n%#v", cal, exampleCalendar)
+	}
+
+	if _, err := dec.Decode(); err != io.EOF {
+		t.Errorf("DecodeCalendar() = %v, want io.EOF", err)
+	}
+}
