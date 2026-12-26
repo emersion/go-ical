@@ -2,6 +2,7 @@ package ical
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"strings"
@@ -137,11 +138,12 @@ func (ld *lineDecoder) decodeContentLine() (*Prop, error) {
 }
 
 type Decoder struct {
-	br *bufio.Reader
+	br         *bufio.Reader
+	checkedBOM bool
 }
 
 func NewDecoder(r io.Reader) *Decoder {
-	return &Decoder{bufio.NewReader(r)}
+	return &Decoder{br: bufio.NewReader(r)}
 }
 
 func (dec *Decoder) readLine() ([]byte, error) {
@@ -267,7 +269,22 @@ func (dec *Decoder) decodeComponent() (*Component, error) {
 	return dec.decodeComponentBody(strings.ToUpper(prop.Value), 0)
 }
 
+// skipBOM discards a UTF-8 byte order mark at the very start of the stream.
+// Some producers (e.g. Windows tools) prepend one to .ics files.
+func (dec *Decoder) skipBOM() {
+	if dec.checkedBOM {
+		return
+	}
+	dec.checkedBOM = true
+
+	if b, _ := dec.br.Peek(3); bytes.Equal(b, []byte("\xef\xbb\xbf")) {
+		dec.br.Discard(3)
+	}
+}
+
 func (dec *Decoder) Decode() (*Calendar, error) {
+	dec.skipBOM()
+
 	comp, err := dec.decodeComponent()
 	if err != nil {
 		return nil, err
